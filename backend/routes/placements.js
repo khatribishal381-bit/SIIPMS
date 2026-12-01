@@ -1,9 +1,8 @@
 import { Router } from 'express'
-import { z } from 'zod'
 import { prisma } from '../db/prisma.js'
-import { parse, fail } from '../lib/http.js'
+import { fail } from '../lib/http.js'
 import { requireAuth, requireRole, requireCsrf } from '../middleware/session.js'
-import { ROLES, validDateOrder } from '../lib/rules.js'
+import { ROLES, calculatePlacementProgress } from '../lib/rules.js'
 
 const router = Router()
 router.use(requireAuth)
@@ -13,28 +12,24 @@ router.get('/', async (req, res) => {
     ? { mentorId: req.user.id } : role === ROLES.SUPERVISOR
       ? { supervisorId: req.user.id } : { application: { studentId: req.user.id } }
   const items = await prisma.placement.findMany({ where, include: {
-    application: { include: { opportunity: true, student: { select: { id: true, fullName: true } } } },
+    application: { include: { opportunity: { include: { organization: { select: { id: true, name: true } } } }, student: { select: { id: true, fullName: true } } } },
+    mentor: { select: { id: true, fullName: true } },
+    supervisor: { select: { id: true, fullName: true } },
+    logs: { where: { status: 'APPROVED' }, select: { hours: true } },
   }, take: 100 })
-  res.json(items)
+  res.json(items.map(({ logs, ...placement }) => ({
+    ...placement,
+    ...calculatePlacementProgress({
+      startDate: placement.startDate,
+      endDate: placement.endDate,
+      requiredHours: placement.requiredHours,
+      approvedHours: logs.reduce((sum, item) => sum + item.hours, 0),
+    }),
+  })))
 })
-router.post('/', requireRole(ROLES.ADMIN), requireCsrf, async (req, res) => {
-  const b = parse(z.object({
-    applicationId: z.string().uuid(), supervisorId: z.string().uuid(), mentorId: z.string().uuid(),
-    startDate: z.string().datetime(), endDate: z.string().datetime(),
-    requiredHours: z.number().int().min(1).max(10000).default(120),
-  }), req.body)
-  if (!validDateOrder(b.startDate, b.endDate)) fail(400, 'End date must follow start date')
-  const [application, supervisor, mentor] = await Promise.all([
-    prisma.application.findUnique({ where: { id: b.applicationId } }),
-    prisma.user.findUnique({ where: { id: b.supervisorId } }),
-    prisma.user.findUnique({ where: { id: b.mentorId } }),
-  ])
-  if (!application || application.status !== 'ACCEPTED') fail(409, 'Application must be accepted before allocation')
-  if (supervisor?.role !== ROLES.SUPERVISOR || !supervisor.isActive) fail(400, 'Invalid academic supervisor')
-  if (mentor?.role !== ROLES.MENTOR || !mentor.isActive) fail(400, 'Invalid industry mentor')
-  res.status(201).json(await prisma.placement.create({ data: {
-    applicationId: b.applicationId, supervisorId: b.supervisorId, mentorId: b.mentorId,
-    startDate: new Date(b.startDate), endDate: new Date(b.endDate), requiredHours: b.requiredHours,
-  } }))
+// The legacy manual allocation flow is deliberately retired: acceptance now
+// creates the placement atomically from opportunity and cohort information.
+router.post('/', requireRole(ROLES.ADMIN), requireCsrf, (_req, _res) => {
+  fail(410, 'Manual placement allocation is retired. Accept an offered application to create its placement automatically.')
 })
 export default router
