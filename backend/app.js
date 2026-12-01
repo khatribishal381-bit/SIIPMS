@@ -6,6 +6,8 @@ import cookieParser from 'cookie-parser'
 import { rateLimit } from 'express-rate-limit'
 import auth from './routes/auth.js'
 import users from './routes/users.js'
+import organizations from './routes/organizations.js'
+import cohorts from './routes/cohorts.js'
 import opportunities from './routes/opportunities.js'
 import applications from './routes/applications.js'
 import placements from './routes/placements.js'
@@ -31,6 +33,8 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok', project: 'SIIPMS'
 const loginLimit = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false })
 app.use('/api/auth', loginLimit, auth)
 app.use('/api/users', users)
+app.use('/api/organizations', organizations)
+app.use('/api/cohorts', cohorts)
 app.use('/api/opportunities', opportunities)
 app.use('/api/applications', applications)
 app.use('/api/placements', placements)

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { prisma } from '../db/prisma.js'
 import { parse, fail } from '../lib/http.js'
 import { requireAuth, requireRole, requireCsrf } from '../middleware/session.js'
-import { ROLES, canTransition } from '../lib/rules.js'
+import { ROLES, canTransition, publishedOpportunityIssue } from '../lib/rules.js'
 
 const router = Router()
 router.use(requireAuth)
@@ -12,7 +12,7 @@ router.get('/', async (req, res) => {
     ? { studentId: req.user.id } : null
   if (!where) fail(403, 'Access denied')
   const applications = await prisma.application.findMany({ where, include: {
-    opportunity: { include: { organization: { select: { name: true } } } },
+    opportunity: { include: { organization: { select: { name: true } }, mentor: { select: { id: true, fullName: true } } } },
     placement: { select: { id: true } },
   }, orderBy: { createdAt: 'desc' }, take: 100 })
   res.json(applications)
@@ -59,16 +59,42 @@ router.patch('/:id/status', requireRole(ROLES.ADMIN), requireCsrf, async (req, r
   const { status } = parse(z.object({ status: z.enum([
     'UNDER_REVIEW', 'SHORTLISTED', 'OFFERED', 'ACCEPTED', 'REJECTED',
   ]) }), req.body)
-  const app = await prisma.application.findUnique({ where: { id: req.params.id } })
-  if (!app) fail(404, 'Application not found')
-  if (!canTransition(app.status, status)) fail(409, `Cannot move ${app.status} to ${status}`)
   const saved = await prisma.$transaction(async tx => {
+    // All acceptance preconditions and writes share ONE transaction; failure
+    // must not change status, history or placement.
+    const app = await tx.application.findUnique({ where: { id: req.params.id }, include: {
+      opportunity: true,
+      student: { include: { studentCohort: { include: { cohort: { include: { supervisor: true } } } } } },
+    } })
+    if (!app) fail(404, 'Application not found')
+    if (!canTransition(app.status, status)) fail(409, `Cannot move ${app.status} to ${status}`)
+    let placementData = null
+    if (status === 'ACCEPTED') {
+      const opportunity = app.opportunity
+      const mentor = opportunity.mentorId
+        ? await tx.user.findUnique({ where: { id: opportunity.mentorId } }) : null
+      const error = publishedOpportunityIssue(opportunity, mentor)
+      if (error) fail(409, `Cannot accept application: ${error}`)
+      const supervisor = app.student.studentCohort?.cohort?.supervisor
+      if (!supervisor || !supervisor.isActive || supervisor.role !== ROLES.SUPERVISOR) {
+        fail(409, 'Cannot accept application: assign student to a cohort with an active academic supervisor')
+      }
+      placementData = {
+        applicationId: app.id,
+        mentorId: mentor.id,
+        supervisorId: supervisor.id,
+        startDate: opportunity.startDate,
+        endDate: opportunity.endDate,
+        requiredHours: opportunity.totalHours,
+      }
+    }
     const result = await tx.application.updateMany({ where: { id: app.id, status: app.status }, data: { status } })
     if (result.count !== 1) fail(409, 'Application was updated by another request')
     await tx.applicationStatusHistory.create({ data: {
       applicationId: app.id, fromStatus: app.status, toStatus: status, changedById: req.user.id,
     } })
-    return tx.application.findUnique({ where: { id: app.id } })
+    if (placementData) await tx.placement.create({ data: placementData })
+    return tx.application.findUnique({ where: { id: app.id }, include: { placement: true } })
   })
   res.json(saved)
 })
