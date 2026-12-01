@@ -1,0 +1,41 @@
+/* Iteration 2 opportunity and progress UI; all selectors are scoped to si-fb. */
+.si-fb-opportunity { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; }
+.si-fb-opportunity__content { min-width:0; flex:1; }
+.si-fb-opportunity__top { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-bottom:9px; }
+.si-fb-opportunity__type { color:var(--si-muted); font-size:12px; }
+.si-fb-opportunity__title { margin:0; color:#1c2b3e; font-size:17px; }
+.si-fb-opportunity__host { margin:5px 0 13px; color:var(--si-muted); font-size:12px; }
+.si-fb-opportunity__details { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:12px 0 0; }
+.si-fb-opportunity__details > div { background:#f7f9fc; border:1px solid #e9edf3; border-radius:8px; padding:10px 12px; min-width:0; }
+.si-fb-opportunity__details dt { color:var(--si-muted); font-size:11px; margin-bottom:5px; }
+.si-fb-opportunity__details dd { color:#26354a; font-size:12px; margin:0; font-weight:650; overflow-wrap:anywhere; }
+.si-fb-opportunity__desc { color:var(--si-muted); font-size:12px; line-height:1.6; margin:14px 0 0; }
+.si-fb-opportunity__actions { padding-top:7px; }
+.si-fb-form { border-top:1px solid var(--si-border); margin-top:16px; padding-top:17px; }
+.si-fb-form__intro { font-size:12px; color:#495e76; margin-bottom:19px; line-height:1.6; }
+.si-fb-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; margin-bottom:17px; }
+.si-fb-field { display:flex; flex-direction:column; gap:7px; min-width:0; color:#354359; font-size:12px; font-weight:650; }
+.si-fb-field > span { display:block; }
+.si-fb-hint { color:var(--si-muted); font-weight:400; font-size:11px; line-height:1.5; }
+.si-fb-description { min-height:92px!important; }
+.si-fb-form__actions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; margin-top:18px; }
+.si-fb-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.si-fb-summary > div { border:1px solid #edf0f4; background:#f7f9fc; border-radius:8px; padding:15px; display:flex; flex-direction:column; gap:5px; }
+.si-fb-summary span { color:var(--si-muted); font-size:12px; }
+.si-fb-summary strong { font-size:22px; color:var(--si-navy); }
+.si-fb-list-head { display:flex; justify-content:space-between; gap:16px; align-items:center; }
+.si-fb-list-head h2 { font-size:16px; margin:0; }
+.si-fb-list-head label { display:flex; gap:9px; align-items:center; font-size:12px; }
+.si-fb-list-head select { width:160px; }
+.si-fb-process { display:flex; flex-direction:column; gap:6px; margin:5px 0 19px; border:1px solid #dbe6f3; background:#f7fafe; padding:13px; border-radius:8px; }
+.si-fb-process strong { font-size:12px; }
+.si-fb-process span { font-size:13px; color:#214b7e; font-weight:600; }
+.si-fb-process small { font-size:11px; color:#63748a; line-height:1.5; }
+@media (max-width:1050px) { .si-fb-opportunity__details { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:720px) {
+ .si-fb-opportunity { flex-direction:column; }
+ .si-fb-opportunity__actions { padding-top:0; width:100%; }
+ .si-fb-fields { grid-template-columns:1fr; }
+ .si-fb-summary { grid-template-columns:1fr; }
+ .si-fb-list-head { align-items:flex-start; flex-wrap:wrap; }
+}

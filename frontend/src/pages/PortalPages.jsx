@@ -3,6 +3,9 @@ import { Bell, Check, Download, Search, Star, UploadCloud } from 'lucide-react'
 import { Button, Card, StatCard, StatusBadge } from '../components/UI'
 import RejectHoursDialog from '../components/RejectHoursDialog'
 import { cohortSeed } from '../data/sampleData'
+import OpportunityCard from '../components/OpportunityCard'
+import ProgressBadge from '../components/ProgressBadge'
+import { AdminApplicationsFeedback, AdminOpportunitiesFeedback } from './AdminFeedbackPages'
 
 const statusTone = (status) => ({
   Approved: 'green', Submitted: 'green', Accepted: 'green', 'On track': 'green', Open: 'green',
@@ -54,10 +57,9 @@ function Opportunities({ data, actions }) {
       <select aria-label="Location" value={location} onChange={(e) => setLocation(e.target.value)}><option>All locations</option>{locations.map((l) => <option key={l}>{l}</option>)}</select>
     </div>
     {filtered.length === 0 && <Card><Empty>No matching opportunities found. Try changing your filters.</Empty></Card>}
-    {filtered.map((o) => <Card key={o.id} className="si-opportunity">
-      <div className="si-opportunity__copy"><div className="si-line"><Pill status="Open">Open</Pill><h2>{o.title} — {o.company}</h2></div><p>{o.location} · {o.duration} · {o.hours} hours · Closes {o.closes}</p><p>{o.description}</p></div>
+    {filtered.map((o) => <OpportunityCard key={o.id} opportunity={o} compact action={
       <Button onClick={() => { actions.setSelectedOpportunity(o.id); actions.navigate('detail') }}>View &amp; apply</Button>
-    </Card>)}
+    } />)}
   </div>
 }
 
@@ -69,6 +71,7 @@ function OpportunityDetail({ data, actions }) {
     <Button variant="outline" onClick={() => actions.navigate('opportunities')}>Back to opportunities</Button>
     <div className="si-detail-heading"><Pill status={o.open === false ? 'Not started' : 'Open'}>{o.open === false ? 'Closed' : 'Open'}</Pill><h2>{o.title}</h2><p>{o.company} · {o.location} · {o.type}</p></div>
     <div className="si-detail-grid"><div><small>Duration</small><strong>{o.duration}</strong></div><div><small>Required hours</small><strong>{o.hours}</strong></div><div><small>Closing date</small><strong>{o.closes}</strong></div></div>
+    <div className="si-detail-grid"><div><small>Start date</small><strong>{o.startDate || 'Not set'}</strong></div><div><small>End date</small><strong>{o.endDate || 'Not set'}</strong></div><div><small>Industry mentor</small><strong>{o.mentorName || 'Not assigned'}</strong></div></div>
     <h3>About this opportunity</h3><p className="si-body-copy">{o.description}</p>
     {submitted ? <div className="si-row-actions"><Pill>{submitted.status}</Pill><Button variant="outline" onClick={() => actions.navigate('applications')}>View my application</Button></div> :
       <Button disabled={o.open === false} onClick={() => actions.navigate('apply')}>{o.open === false ? 'Applications closed' : 'Apply for this opportunity'}</Button>}
@@ -210,7 +213,7 @@ function SupervisorDashboard({data,actions}) {
 function SupervisorCohort({actions}) {
   const [query,setQuery]=useState('')
   const filtered=cohortSeed.filter(x=>[x.name,x.company,x.flag].join(' ').toLowerCase().includes(query.toLowerCase()))
-  return <Card className="si-table-card"><Heading title="Cohort Progress" description="Monitor active internship milestones and logbooks for your student cohort." action={<div className="si-search-box si-search-compact"><Search size={16}/><input aria-label="Search cohort" placeholder="Search students" value={query} onChange={e=>setQuery(e.target.value)}/></div>}/><div className="si-table-scroll"><table><thead><tr><th>Student</th><th>Host placement</th><th>Hours completed</th><th>Last log date</th><th>Cohort flag</th><th>Action</th></tr></thead><tbody>{filtered.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.company}</td><td>{x.hours}</td><td>{x.lastLog}</td><td><Pill>{x.flag}</Pill></td><td><Button variant="outline" onClick={()=>{actions.setSelectedStudent(x.name);actions.navigate('review-logs')}}>Review logs</Button></td></tr>)}</tbody></table></div></Card>
+  return <Card className="si-table-card"><Heading title="Cohort Progress" description="Monitor active internship milestones and logbooks for your student cohort." action={<div className="si-search-box si-search-compact"><Search size={16}/><input aria-label="Search cohort" placeholder="Search students" value={query} onChange={e=>setQuery(e.target.value)}/></div>}/><div className="si-table-scroll"><table><thead><tr><th>Student</th><th>Host placement</th><th>Hours completed</th><th>Last log date</th><th>Cohort flag</th><th>Action</th></tr></thead><tbody>{filtered.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.company}</td><td>{x.hours}</td><td>{x.lastLog}</td><td><ProgressBadge status={x.flag}/></td><td><Button variant="outline" onClick={()=>{actions.setSelectedStudent(x.name);actions.navigate('review-logs')}}>Review logs</Button></td></tr>)}</tbody></table></div></Card>
 }
 function SupervisorLogs({data,actions}) {
   const list=data.logs.filter(x=>x.student===data.selectedStudent)
@@ -231,22 +234,6 @@ function AdminDashboard({data,actions}) {
   const active=61+data.allocations.length
   return <><div className="si-stats-grid">{[stat('Open opportunities',data.opportunities.filter(x=>x.open).length),stat('Unplaced students','27'),stat('Active placements',String(active)),stat('At risk','6','red')]}</div><Card className="si-card-spaced"><Heading title="Semester snapshot" description="Current placement pipeline and cohort progress." action={<Button variant="outline" onClick={()=>actions.navigate('reports')}>Generate report</Button>}/><div className="si-stats-inline"><div><small>Students placed</small><strong>{active}</strong><span>Current semester</span></div><div><small>Matching pipeline</small><strong>27</strong><span>Under review / Offered</span></div><div><small>At risk cohort</small><strong className="si-text--red">6</strong><span>Needs follow-up</span></div><div><small>Open opportunities</small><strong>{data.opportunities.filter(x=>x.open).length}</strong><span>Available to students</span></div></div></Card></>
 }
-function AdminApplications({data,actions}) {
-  const [query,setQuery]=useState('')
-  const list=data.applications.filter(x=>[x.student,x.title,x.status].join(' ').toLowerCase().includes(query.toLowerCase()))
-  const update=(id,status)=>{actions.setApplications(prev=>prev.map(x=>x.id===id?{...x,status}:x));actions.notify(`Application status updated to ${status}.`)}
-  return <Card className="si-table-card"><Heading title="Application pipeline" description="Track pending applications, review candidates, and manage allocations." action={<div className="si-search-box si-search-compact"><Search size={16}/><input aria-label="Search applications" value={query} placeholder="Search applications" onChange={e=>setQuery(e.target.value)}/></div>}/><div className="si-table-scroll"><table><thead><tr><th>Student</th><th>Opportunity</th><th>Application status</th><th>Action</th></tr></thead><tbody>{list.map(x=><tr key={x.id}><td><strong>{x.student}</strong></td><td>{x.title}</td><td><Pill>{x.status}</Pill></td><td>{x.status==='Under review'?<Button variant="outline" onClick={()=>update(x.id,'Shortlisted')}>Shortlist</Button>:x.status==='Shortlisted'?<Button onClick={()=>update(x.id,'Accepted')}>Accept</Button>:x.status==='Accepted'?<Button onClick={()=>{actions.setSelectedStudent(x.student);actions.navigate('allocation')}}>Allocate</Button>:x.status==='Offered'?<Button variant="outline" onClick={()=>actions.notify('Follow-up recorded for the placement team.')}>Remind</Button>:<span className="si-muted">—</span>}</td></tr>)}</tbody></table></div></Card>
-}
-function AdminAllocate({data,actions}) {
-  const [student,setStudent]=useState(data.selectedStudent||'Chen Wei');const [supervisor,setSupervisor]=useState('Dr James Liu');const [mentor,setMentor]=useState('Priya Sharma — Nimbus Digital');const [start,setStart]=useState('2026-11-23');const [end,setEnd]=useState('2027-02-12');const [hours,setHours]=useState('120');const [error,setError]=useState('')
-  const submit=(e)=>{e.preventDefault();if(!student||!supervisor||!mentor||!start||!end||end<start||Number(hours)<=0){setError('Check the dates, required hours and assignment details.');return}actions.setAllocations(prev=>[...prev,{student,supervisor,mentor,start,end,hours:Number(hours)}]);actions.notify(`Placement created for ${student} in this session.`);actions.navigate('dashboard')}
-  return <Card className="si-form-card si-allocation"><Heading title={`Allocate placement — ${student}`} description="Match the student to a supervisor and industry mentor."/><form onSubmit={submit} className="si-stack"><div className="si-two-fields"><label>Student<select className="si-form-control" value={student} onChange={e=>setStudent(e.target.value)}><option>Chen Wei</option><option>Amara Okafor</option><option>Sara Ahmed</option></select></label><label>Academic supervisor<select className="si-form-control" value={supervisor} onChange={e=>setSupervisor(e.target.value)}><option>Dr James Liu</option><option>Dr Emily Tan</option></select></label><label>Industry mentor<select className="si-form-control" value={mentor} onChange={e=>setMentor(e.target.value)}><option>Priya Sharma — Nimbus Digital</option><option>Alex Morgan — CityTech Labs</option></select></label><label>Total required hours<input className="si-form-control" type="number" min="1" value={hours} onChange={e=>setHours(e.target.value)}/></label><label>Start date<input className="si-form-control" type="date" value={start} onChange={e=>setStart(e.target.value)}/></label><label>End date<input className="si-form-control" type="date" min={start} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>{error&&<p className="si-field-error">{error}</p>}<div className="si-row-actions si-align-right"><Button variant="outline" onClick={()=>actions.navigate('applications')}>Discard draft</Button><Button type="submit">Create placement</Button></div></form></Card>
-}
-function AdminOpportunities({data,actions}) {
-  const [adding,setAdding]=useState(false);const [title,setTitle]=useState('');const [company,setCompany]=useState('');const [discipline,setDiscipline]=useState('Software');const [location,setLocation]=useState('Sydney');const [description,setDescription]=useState('');const [error,setError]=useState('')
-  const save=(e)=>{e.preventDefault();if(!title.trim()||!company.trim()||!description.trim()){setError('Enter a title, organisation and description.');return}actions.setOpportunities(prev=>[{id:`opp-${Date.now()}`,title,company,discipline,location,type:'Internship',duration:'12 weeks',hours:120,closes:'31 Dec 2026',description,open:true},...prev]);setAdding(false);setTitle('');setCompany('');setDescription('');setError('');actions.notify('Opportunity added to the catalogue for this session.')}
-  return <div className="si-stack"><Card><Heading title="Manage opportunities" description="Review open internships and industry projects." action={<Button onClick={()=>setAdding(v=>!v)}>{adding?'Close form':'Add opportunity'}</Button>}/>{adding&&<form className="si-stack si-add-opportunity" onSubmit={save}><div className="si-two-fields"><label>Opportunity title<input className="si-form-control" value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Host organisation<input className="si-form-control" value={company} onChange={e=>setCompany(e.target.value)}/></label><label>Discipline<select className="si-form-control" value={discipline} onChange={e=>setDiscipline(e.target.value)}><option>Software</option><option>Data</option><option>Business</option></select></label><label>Location<select className="si-form-control" value={location} onChange={e=>setLocation(e.target.value)}><option>Sydney</option><option>Hybrid</option></select></label></div><label>Description<textarea className="si-form-control" value={description} onChange={e=>setDescription(e.target.value)}/></label>{error&&<p className="si-field-error">{error}</p>}<div><Button type="submit">Save opportunity</Button></div></form>}</Card><Card className="si-table-card"><div className="si-table-scroll"><table><thead><tr><th>Opportunity</th><th>Discipline</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>{data.opportunities.map(o=><tr key={o.id}><td><strong>{o.title}</strong><small className="si-file-note">{o.company}</small></td><td>{o.discipline}</td><td>{o.location}</td><td><Pill status={o.open?'Open':'Not started'}>{o.open?'Open':'Closed'}</Pill></td><td><Button variant="outline" onClick={()=>actions.setOpportunities(prev=>prev.map(x=>x.id===o.id?{...x,open:!x.open}:x))}>{o.open?'Close':'Reopen'}</Button></td></tr>)}</tbody></table></div></Card></div>
-}
 function AdminReports({data,actions}) {
   const download=()=>{
     const rows=[['Student','Opportunity','Status','Submitted'],...data.applications.map(x=>[x.student,x.title,x.status,x.submitted])]
@@ -259,9 +246,9 @@ function AdminReports({data,actions}) {
 }
 export function AdminPortal({page,data,actions}) {
   if(page==='dashboard')return <AdminDashboard data={data} actions={actions}/>
-  if(page==='applications')return <AdminApplications data={data} actions={actions}/>
-  if(page==='allocation')return <AdminAllocate data={data} actions={actions}/>
-  if(page==='opportunities')return <AdminOpportunities data={data} actions={actions}/>
+  if(page==='applications')return <AdminApplicationsFeedback data={data} actions={actions}/>
+  if(page==='allocation')return <AdminApplicationsFeedback data={data} actions={actions}/>
+  if(page==='opportunities')return <AdminOpportunitiesFeedback data={data} actions={actions}/>
   if(page==='reports')return <AdminReports data={data} actions={actions}/>
   return <Notifications role="admin" notifications={data.notifications}/>
 }
