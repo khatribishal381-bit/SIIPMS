@@ -11,16 +11,16 @@ No defects are marked fixed or closed without verification. Insert screenshots, 
 
 ## New issue template
 
-**ID:** DEF-XX  
-**Title:**  
-**Severity:** High / Medium / Low  
-**Test case:**  
-**Environment / commit:**  
-**Steps to reproduce:**  
-**Expected:**  
-**Actual:**  
-**Screenshot or log:**  
-**Owner:**  
+**ID:** DEF-XX
+**Title:**
+**Severity:** High / Medium / Low
+**Test case:**
+**Environment / commit:**
+**Steps to reproduce:**
+**Expected:**
+**Actual:**
+**Screenshot or log:**
+**Owner:**
 **Fix commit / retest status:**
 
 ## DEF-01 - Live registration request failed
@@ -31,3 +31,14 @@ No defects are marked fixed or closed without verification. Insert screenshots, 
 - Root cause: Not yet confirmed.
 - Status: OPEN - requires backend log inspection and retesting.
 - Remaining live security checks: Not executed.
+
+## QA-LIVE-12 - Registration request failure
+
+- Status: OPEN
+- Date: 1 December 2026
+- Expected: Student registration returns HTTP 201.
+- Actual: The client reported "fetch failed".
+- Evidence: 11 preceding security checks passed.
+- Remaining checks: QA-LIVE-13 to QA-LIVE-35 were not executed.
+- Root cause: Not confirmed.
+- Required action: Inspect backend logs and repeat the live test after diagnosis.

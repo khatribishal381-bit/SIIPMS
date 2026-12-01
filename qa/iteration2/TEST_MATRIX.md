@@ -1,8 +1,8 @@
 # SIIPMS Iteration 2 regression test matrix
 
-**Executor:** Sunir Sunir  
-**Branch:** `qa/sunir-iteration2-regression`  
-**Status key:** NOT RUN / PASS / FAIL / BLOCKED. Do not mark PASS without executing the test.  
+**Executor:** Sunir Sunir
+**Branch:** `qa/sunir-iteration2-regression`
+**Status key:** NOT RUN / PASS / FAIL / BLOCKED. Do not mark PASS without executing the test.
 **Evidence:** Record browser URL, screenshot ID and error details as appropriate. Do not expose passwords or session cookies.
 
 ## Browser and role-based workflow (manual)
@@ -38,12 +38,12 @@
 
 | ID | Command | What it verifies | Status | Evidence |
 |---|---|---|---|---|
-| AUTO-01 | `npm --prefix backend test` | Existing backend tests plus Sunir's 22 boundary tests | NOT RUN | |
-| AUTO-02 | `node --test` three frontend test files | Existing API/role tests plus Sunir's 12 tests | NOT RUN | |
-| AUTO-03 | `npm --prefix frontend run build` | Frontend production bundle | NOT RUN | |
-| AUTO-04 | `npm --prefix frontend run lint` | Oxlint warnings and errors | NOT RUN | |
-| AUTO-05 | `node backend/scripts/qa-iteration2-security.mjs` | 35 live HTTP security checks using disposable student | NOT RUN | |
+| AUTO-01 | `npm --prefix backend test` | Existing backend tests plus Sunir's 22 boundary tests | PASS | 37/37 backend tests |
+| AUTO-02 | `node --test` three frontend test files | Existing API/role tests plus Sunir's 12 tests | PASS | 26/26 frontend tests |
+| AUTO-03 | `npm --prefix frontend run build` | Frontend production bundle | PASS | Production build successful |
+| AUTO-04 | `npm --prefix frontend run lint` | Oxlint warnings and errors | PASS | Zero errors; one warning |
+| AUTO-05 | Local-only API security audit | 35 live HTTP security checks using disposable student | FAIL | 11 passed; QA-LIVE-12 failed |
 | AUTO-06 | `node backend/scripts/verify-iteration2-api.mjs` | Existing 25-check positive API workflow (requires QA admin credentials) | NOT RUN | |
-| AUTO-07 | `git diff --check` | Whitespace issues before commit | NOT RUN | |
+| AUTO-07 | `git diff --check` | Whitespace issues before commit | PASS | Whitespace cleanup verified |
 
 Only tests actually run during this QA iteration should be marked PASS. Prior team results are context, not Sunir's execution evidence.
