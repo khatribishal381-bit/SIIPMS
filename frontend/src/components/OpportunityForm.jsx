@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from './UI'
-import { mentorDirectory, sameOrganization } from '../data/mentorDirectory'
+import { sameOrganization } from '../data/mentorDirectory'
 
 const initialForm = {
   title: '', organizationName: '', discipline: 'Software', location: 'Sydney',
@@ -12,9 +12,10 @@ const formatDate = (date) => date ? new Date(`${date}T12:00:00`).toLocaleDateStr
   day: 'numeric', month: 'short', year: 'numeric',
 }) : ''
 
-export default function OpportunityForm({ onSave, onCancel, mentors = mentorDirectory }) {
+export default function OpportunityForm({ onSave, onCancel, mentors = [] }) {
   const [form, setForm] = useState(initialForm)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const matchingMentors = mentors.filter((m) => sameOrganization(m.organizationName, form.organizationName))
   const mentor = matchingMentors.find((m) => m.id === form.mentorId)
   const set = (name, value) => {
@@ -25,7 +26,7 @@ export default function OpportunityForm({ onSave, onCancel, mentors = mentorDire
     }))
     setError('')
   }
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
     const title = form.title.trim()
     const organizationName = form.organizationName.trim()
@@ -60,15 +61,16 @@ export default function OpportunityForm({ onSave, onCancel, mentors = mentorDire
     const durationWeeks = datesComplete
       ? Math.max(1, Math.ceil(((new Date(`${form.endDate}T12:00:00`) - new Date(`${form.startDate}T12:00:00`)) / 86400000 + 1) / 7))
       : undefined
-    onSave({
-      ...form, title, description, organizationName, company: organizationName,
+    setSaving(true)
+    try { await onSave({
+      ...form, title, description, organizationName: mentor?.organizationName || organizationName, company: mentor?.organizationName || organizationName,
       totalHours, hours: totalHours, durationWeeks,
       duration: durationWeeks ? `${durationWeeks} weeks` : 'Not set',
       mentorName: mentor?.name || '', mentorId: mentor?.id || null,
       startDate: form.startDate || null, endDate: form.endDate || null,
       closingDate: form.closingDate || null, closes: formatDate(form.closingDate) || 'Not set',
       open: form.status === 'PUBLISHED',
-    })
+    }) } catch (err) { setError(err.message) } finally { setSaving(false) }
   }
   const labelled = (name, title, control) => <label key={name} className="si-fb-field">
     <span>{title}</span>{control}
@@ -77,7 +79,7 @@ export default function OpportunityForm({ onSave, onCancel, mentors = mentorDire
     <div className="si-fb-form__intro">Define the placement conditions once, at the time the opportunity is advertised.</div>
     <div className="si-fb-fields">
       {labelled('title', 'Opportunity title', <input className="si-form-control" value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="Junior Software Intern" required />)}
-      {labelled('organizationName', 'Host organisation', <><input list="si-fb-hosts" className="si-form-control" value={form.organizationName} onChange={(e) => set('organizationName', e.target.value)} placeholder="Nimbus Digital" required />
+      {labelled('organizationName', 'Host organisation', <><input list="si-fb-hosts" className="si-form-control" value={form.organizationName} onChange={(e) => set('organizationName', e.target.value)} placeholder="Choose a registered host" required />
         <datalist id="si-fb-hosts">{[...new Set(mentors.map((m) => m.organizationName))].map((host) => <option key={host} value={host} />)}</datalist></>)}
       {labelled('mentorId', 'Industry mentor', <><select className="si-form-control" value={form.mentorId} onChange={(e) => set('mentorId', e.target.value)} disabled={!matchingMentors.length}>
         <option value="">Select registered mentor</option>
@@ -94,6 +96,6 @@ export default function OpportunityForm({ onSave, onCancel, mentors = mentorDire
     </div>
     {labelled('description', 'Description', <textarea className="si-form-control si-fb-description" value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Describe the work, learning outcomes and responsibilities." required />)}
     {error && <p role="alert" className="si-field-error">{error}</p>}
-    <div className="si-fb-form__actions"><Button variant="outline" onClick={onCancel}>Cancel</Button><Button type="submit">{form.status === 'PUBLISHED' ? 'Publish opportunity' : 'Save draft'}</Button></div>
+    <div className="si-fb-form__actions"><Button variant="outline" onClick={onCancel}>Cancel</Button><Button type="submit" disabled={saving}>{form.status === 'PUBLISHED' ? 'Publish opportunity' : 'Save draft'}</Button></div>
   </form>
 }

@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
-import { Bell, Check, Download, Search, Star, UploadCloud } from 'lucide-react'
+import { useState } from 'react'
+import { Bell, Check, Download, Search } from 'lucide-react'
 import { Button, Card, StatCard, StatusBadge } from '../components/UI'
 import RejectHoursDialog from '../components/RejectHoursDialog'
-import { cohortSeed } from '../data/sampleData'
 import OpportunityCard from '../components/OpportunityCard'
 import ProgressBadge from '../components/ProgressBadge'
 import { AdminApplicationsFeedback, AdminOpportunitiesFeedback } from './AdminFeedbackPages'
+import AdminSetupPages from './AdminSetupPages'
 
 const statusTone = (status) => ({
   Approved: 'green', Submitted: 'green', Accepted: 'green', 'On track': 'green', Open: 'green',
@@ -16,25 +16,39 @@ const statusTone = (status) => ({
 const Pill = ({ children, status = children }) => <StatusBadge tone={statusTone(status)}>{children}</StatusBadge>
 const Heading = ({ title, description, action }) => <div className="si-section-heading"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>
 const Empty = ({ children }) => <div className="si-empty">{children}</div>
-const fmtDate = (s) => { if (!s) return ''; const d = new Date(`${s}T00:00:00`); return Number.isNaN(d.getTime()) ? s : new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',year:'numeric'}).format(d) }
+const fmtDate = (s) => { if (!s) return ''; const d = new Date(`${String(s).slice(0,10)}T12:00:00`); return Number.isNaN(d.getTime()) ? s : new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',year:'numeric'}).format(d) }
 const stat = (label,value,accent) => <StatCard key={label} label={label} value={value} accent={accent} />
 
 function Notifications({ role, notifications }) {
   const relevant = notifications.filter((n) => n.roles.includes(role))
   return <Card><Heading title="Notifications" description="Updates on applications, placement progress and approvals." />
+    {relevant.length === 0 && <Empty>No notifications are available from the current backend.</Empty>}
     <div className="si-notification-list">{relevant.map((n) => <article className="si-notification" key={n.id}><div className="si-notification__icon"><Bell size={17}/></div><div><h3>{n.title}</h3><p>{n.message}</p><small>{n.date}</small></div></article>)}</div>
   </Card>
 }
 
 function StudentDashboard({ data, actions }) {
-  const ownApps = data.applications.filter((a) => a.student === 'Amara Okafor')
-  const hours = data.logs.filter((l) => l.student === 'Amara Okafor' && l.status === 'Approved').reduce((t,l) => t+l.hours,35)
+  const placement = data.placements[0]
+  const approved = data.placements.reduce((sum, item) => sum + item.approvedHours, 0)
   return <>
     <div className="si-stats-grid">{[
-      stat('Applications',ownApps.length),stat('Active placement','Nimbus Digital'),stat('Approved hours',`${hours} / 120`),stat('Next due','Progress report'),
+      stat('Applications', data.applications.length),
+      stat('Placements', data.placements.length),
+      stat('Approved hours', String(approved)),
+      stat('Progress', placement?.progressLabel || 'Not placed'),
     ]}</div>
-    <Card className="si-action-card"><div><h2>This week</h2><p className="si-muted">Your mentor has approved hours. Your progress report is due on 28 November.</p></div><Button onClick={() => actions.navigate('logbook')}>Add logbook entry</Button></Card>
-    <Card className="si-card-spaced"><Heading title="My placement" description="Nimbus Digital · Junior Software Intern"/><div className="si-detail-grid"><div><small>Academic supervisor</small><strong>Dr James Liu</strong></div><div><small>Industry mentor</small><strong>Priya Sharma</strong></div><div><small>Required hours</small><strong>120</strong></div></div></Card>
+    <Card className="si-action-card"><div><h2>My internship progress</h2>
+      <p className="si-muted">Only industry mentor-approved logbook hours count towards the required hours.</p></div>
+      <Button onClick={() => actions.navigate(placement ? 'logbook' : 'opportunities')}>{placement ? 'Add logbook entry' : 'Find opportunities'}</Button>
+    </Card>
+    {placement ? <Card className="si-card-spaced">
+      <Heading title="My placement" description={`${placement.company} · ${placement.title}`} />
+      <div className="si-detail-grid">
+        <div><small>Academic supervisor</small><strong>{placement.supervisor?.fullName || 'Unassigned'}</strong></div>
+        <div><small>Industry mentor</small><strong>{placement.mentor?.fullName || 'Unassigned'}</strong></div>
+        <div><small>Approved hours</small><strong>{placement.approvedHours} / {placement.requiredHours}</strong></div>
+      </div><ProgressBadge status={placement.progressStatus}/>
+    </Card> : <Card><Empty>No accepted placement has been recorded for your account.</Empty></Card>}
   </>
 }
 
@@ -66,7 +80,7 @@ function Opportunities({ data, actions }) {
 function OpportunityDetail({ data, actions }) {
   const o = data.opportunities.find((x) => x.id === data.selectedOpportunity)
   if (!o) return <Card><Empty>Opportunity not found.</Empty><Button variant="outline" onClick={() => actions.navigate('opportunities')}>Back to opportunities</Button></Card>
-  const submitted = data.applications.find((a) => a.student === 'Amara Okafor' && a.opportunityId === o.id && a.status !== 'Draft')
+  const submitted = data.applications.find((a) => a.opportunityId === o.id && a.status !== 'Draft')
   return <Card className="si-content-card">
     <Button variant="outline" onClick={() => actions.navigate('opportunities')}>Back to opportunities</Button>
     <div className="si-detail-heading"><Pill status={o.open === false ? 'Not started' : 'Open'}>{o.open === false ? 'Closed' : 'Open'}</Pill><h2>{o.title}</h2><p>{o.company} · {o.location} · {o.type}</p></div>
@@ -79,52 +93,41 @@ function OpportunityDetail({ data, actions }) {
 }
 
 function StudentApply({ data, actions }) {
-  const o = data.opportunities.find((x) => x.id === data.selectedOpportunity)
-  const draft = data.applications.find((a) => a.student === 'Amara Okafor' && a.opportunityId === o?.id && a.status === 'Draft')
-  const submitted = data.applications.find((a) => a.student === 'Amara Okafor' && a.opportunityId === o?.id && a.status !== 'Draft')
-  const [cover, setCover] = useState(draft?.coverStatement ?? '')
+  const opportunity = data.opportunities.find(item => item.id === data.selectedOpportunity)
+  const draft = data.applications.find(item => item.opportunityId === opportunity?.id && item.status === 'Draft')
+  const submitted = data.applications.find(item => item.opportunityId === opportunity?.id && item.status !== 'Draft')
+  const [cover, setCover] = useState(draft?.coverStatement || '')
   const [error, setError] = useState('')
-  if (!o) return <Card><Empty>Opportunity not found.</Empty></Card>
-
-  const save = (status) => {
-    if (submitted) { setError('An application for this opportunity has already been submitted.'); return }
-    if (o.open === false) { setError('Applications are closed for this opportunity.'); return }
-    if (status === 'Under review' && cover.trim().length < 20) {
-      setError('Please write at least 20 characters explaining your interest.')
-      return
-    }
-    const today = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date())
-    const record = {
-      id: draft?.id ?? `app-${Date.now()}`,
-      opportunityId: o.id, title: `${o.company} — ${o.title}`,
-      student: 'Amara Okafor', submitted: status === 'Draft' ? '—' : today,
-      status, coverStatement: cover.trim(),
-    }
-    actions.setApplications((prev) => [...prev.filter((a) => !(a.student === record.student && a.opportunityId === o.id && a.status === 'Draft')), record])
-    if (status === 'Draft') {
-      actions.notify('Application draft saved.')
-      actions.navigate('applications')
-    } else {
-      actions.navigate('confirmation')
-    }
+  const [busy, setBusy] = useState(false)
+  if (!opportunity) return <Card><Empty>Opportunity not found.</Empty></Card>
+  async function save(submit) {
+    if (busy) return
+    if (submitted) { setError('You have already submitted an application for this opportunity.'); return }
+    if (!opportunity.open) { setError('Applications are closed.'); return }
+    if (submit && cover.trim().length < 10) { setError('Enter a cover statement of at least 10 characters.'); return }
+    setBusy(true); setError('')
+    try {
+      await actions.saveApplication({ draftId: draft?.id, opportunityId: opportunity.id, coverStatement: cover.trim(), submit })
+    } catch (err) { setError(err.message) }
+    finally { setBusy(false) }
   }
   return <Card className="si-form-card">
-    <Heading title={`Apply — ${o.company} ${o.type.toLowerCase()}`} description="Complete your application details below."/>
-    {submitted ? <div className="si-stack"><p>You already have an application for this opportunity.</p><Pill>{submitted.status}</Pill><Button onClick={() => actions.navigate('applications')}>View my applications</Button></div> :
-      <form onSubmit={(e) => { e.preventDefault(); save('Under review') }}>
+    <Heading title={`Apply — ${opportunity.company} ${opportunity.type.toLowerCase()}`} description="Complete your application details below."/>
+    {submitted ? <div className="si-stack"><p>You already applied for this opportunity.</p><Pill>{submitted.status}</Pill><Button onClick={() => actions.navigate('applications')}>View my applications</Button></div> :
+      <form onSubmit={event => { event.preventDefault(); save(true) }}>
         <label className="si-form-label" htmlFor="cover-letter">Cover statement</label>
-        <textarea id="cover-letter" className="si-form-control si-cover" value={cover} onChange={(e) => { setCover(e.target.value); setError('') }} placeholder="Explain why you are interested in this opportunity and what you can contribute."/>
+        <textarea id="cover-letter" className="si-form-control si-cover" value={cover} onChange={event => { setCover(event.target.value); setError('') }} placeholder="Describe your interest and relevant skills."/>
         {error && <p className="si-field-error" role="alert">{error}</p>}
-        <p className="si-form-help">Your profile documents will be available here once the profile and document service is connected.</p>
-        <div className="si-row-actions"><Button variant="outline" onClick={() => save('Draft')}>Save draft</Button><Button type="submit">Submit application</Button></div>
+        <div className="si-row-actions"><Button variant="outline" disabled={busy} onClick={() => save(false)}>Save draft</Button><Button type="submit" disabled={busy}>Submit application</Button></div>
       </form>}
   </Card>
 }
+
 function Confirmation({ actions }) { return <div className="si-centered"><Card className="si-confirmation"><Pill status="Submitted">Submitted</Pill><h2>Application sent</h2><p>Your application is in the Placement Office queue. You can track its progress under My applications.</p><Button onClick={()=>actions.navigate('applications')}>Track status</Button></Card></div> }
 function Applications({ data, actions }) {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('All statuses')
-  const own = data.applications.filter((a) => a.student === 'Amara Okafor')
+  const own = data.applications
   const statuses = [...new Set(own.map((a) => a.status))].sort()
   const filtered = own.filter((a) =>
     [a.title, a.status].join(' ').toLowerCase().includes(search.trim().toLowerCase()) &&
@@ -144,27 +147,59 @@ function Applications({ data, actions }) {
 }
 
 function StudentLogbook({ data, actions }) {
-  const [date,setDate]=useState(new Date().toISOString().slice(0,10)), [hours,setHours]=useState('8'), [activity,setActivity]=useState(''),[reflection,setReflection]=useState(''),[error,setError]=useState(''),[editId,setEditId]=useState(null)
-  const own=data.logs.filter(x=>x.student==='Amara Okafor')
-  const approved=own.filter(x=>x.status==='Approved').reduce((n,x)=>n+x.hours,35)
-  const pending=own.filter(x=>x.status==='Pending').reduce((n,x)=>n+x.hours,0)
-  const submit=(e)=>{
-    e.preventDefault()
-    if(!date||Number(hours)<=0||Number(hours)>24||!activity.trim()||!reflection.trim()){setError('Enter a date, 1–24 hours, an activity and a reflection.');return}
-    const record={id:editId||`log-${Date.now()}`,student:'Amara Okafor',date,hours:Number(hours),activity:activity.trim(),reflection:reflection.trim(),status:'Pending',comment:''}
-    actions.setLogs(prev=>editId?prev.map(x=>x.id===editId?record:x):[record,...prev])
-    setActivity('');setReflection('');setError('');setEditId(null);actions.notify('Logbook entry sent for mentor review.')
+  const [date, setDate] = useState('')
+  const [hours, setHours] = useState('8')
+  const [activity, setActivity] = useState('')
+  const [reflection, setReflection] = useState('')
+  const [error, setError] = useState('')
+  const [editId, setEditId] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [placementId, setPlacementId] = useState(data.placements[0]?.id || '')
+  const own = data.logs
+  const selectedPlacement = data.placements.find(item => item.id === placementId)
+  const approved = selectedPlacement?.approvedHours || 0
+  const pending = own.filter(item => item.placementId === placementId && item.status === 'Pending').reduce((sum, item) => sum + item.hours, 0)
+  async function submit(event) {
+    event.preventDefault()
+    if (!placementId) { setError('An accepted placement is required before adding hours.'); return }
+    if (!date || !Number.isFinite(Number(hours)) || Number(hours) < 0.5 || Number(hours) > 10 || Number(hours) * 2 % 1 !== 0 || activity.trim().length < 3) {
+      setError('Enter a date, between 0.5 and 10 hours in half-hour steps, and an activity of at least 3 characters.'); return
+    }
+    setBusy(true); setError('')
+    try {
+      await actions.saveLog({ date, hours, activity: activity.trim(), reflection: reflection.trim() }, placementId, editId)
+      setActivity(''); setReflection(''); setEditId(null)
+    } catch (err) { setError(err.message) }
+    finally { setBusy(false) }
   }
-  return <div className="si-stack"><Card className="si-form-card"><Heading title={editId?'Update returned entry':'New logbook entry'} description="Record the work completed during your placement."/><form onSubmit={submit} className="si-stack"><div className="si-two-fields"><label>Date<input className="si-form-control" type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label><label>Hours<input className="si-form-control" type="number" min="1" max="24" value={hours} onChange={e=>setHours(e.target.value)} required/></label></div><label>Activity<textarea className="si-form-control" value={activity} onChange={e=>setActivity(e.target.value)} placeholder="Describe the work completed" required/></label><label>Reflection<textarea className="si-form-control" value={reflection} onChange={e=>setReflection(e.target.value)} placeholder="What did you learn?" required/></label>{error&&<p className="si-field-error" role="alert">{error}</p>}<div><Button type="submit">{editId?'Resubmit for mentor approval':'Submit for mentor approval'}</Button></div></form></Card>
-    <Card><div className="si-log-summary"><strong>{approved} / 120 hours approved</strong><span>Pending {pending} hrs</span><Pill status="Pending">Mentor review</Pill></div><Heading title="Recent entries"/><div className="si-log-list">{own.map(x=><div className="si-log-entry" key={x.id}><div><strong>{fmtDate(x.date)} · {x.hours} hours</strong><p>{x.activity}</p>{x.comment && <p className="si-rejection-comment">Mentor feedback: {x.comment}</p>}</div><div className="si-entry-end"><Pill>{x.status}</Pill>{x.status==='Returned'&&<Button variant="outline" onClick={()=>{setEditId(x.id);setDate(x.date);setHours(String(x.hours));setActivity(x.activity);setReflection(x.reflection);window.scrollTo({top:0,behavior:'smooth'})}}>Edit &amp; resubmit</Button>}</div></div>)}</div></Card>
+  return <div className="si-stack">
+    <Card className="si-form-card"><Heading title={editId ? 'Update returned entry' : 'New logbook entry'} description="Logbook entries are stored in PostgreSQL and reviewed by the assigned mentor."/>
+      {data.placements.length === 0 ? <Empty>You need an accepted placement before recording hours.</Empty> :
+        <form onSubmit={submit} className="si-stack">
+          {data.placements.length > 1 && <label>Placement<select className="si-form-control" value={placementId} onChange={event => setPlacementId(event.target.value)}>{data.placements.map(item => <option key={item.id} value={item.id}>{item.company} — {item.title}</option>)}</select></label>}
+          <div className="si-two-fields">
+            <label>Date<input className="si-form-control" type="date" value={date} onChange={event => setDate(event.target.value)} required/></label>
+            <label>Hours<input className="si-form-control" type="number" min="0.5" max="10" step="0.5" value={hours} onChange={event => setHours(event.target.value)} required/></label>
+          </div>
+          <label>Activity<textarea className="si-form-control" value={activity} onChange={event => setActivity(event.target.value)} required/></label>
+          <label>Reflection<textarea className="si-form-control" value={reflection} onChange={event => setReflection(event.target.value)}/></label>
+          {error && <p className="si-field-error" role="alert">{error}</p>}
+          <div><Button type="submit" disabled={busy}>{editId ? 'Resubmit for mentor approval' : 'Submit for mentor approval'}</Button></div>
+        </form>}
+    </Card>
+    <Card><div className="si-log-summary"><strong>{approved} / {selectedPlacement?.requiredHours || 0} hours approved</strong><span>Pending {pending} hrs</span>{selectedPlacement && <ProgressBadge status={selectedPlacement.progressStatus}/>}</div>
+      <Heading title="Recent entries"/>
+      {own.filter(item => item.placementId === placementId).length === 0 && <Empty>No logbook entries yet.</Empty>}
+      <div className="si-log-list">{own.filter(item => item.placementId === placementId).map(item =>
+        <div className="si-log-entry" key={item.id}><div><strong>{fmtDate(item.date)} · {item.hours} hours</strong><p>{item.activity}</p>{item.comment && <p className="si-rejection-comment">Mentor feedback: {item.comment}</p>}</div>
+          <div className="si-entry-end"><Pill>{item.status}</Pill>{item.status === 'Returned' && <Button variant="outline" onClick={() => { setEditId(item.id); setDate(item.date); setHours(String(item.hours)); setActivity(item.activity); setReflection(item.reflection || ''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Edit &amp; resubmit</Button>}</div>
+        </div>)}</div>
+    </Card>
   </div>
 }
 
-function StudentMilestones({ data, actions }) {
-  const fileInput=useRef({})
-  const own=data.milestones.filter(x=>x.student==='Amara Okafor')
-  const chooseFile=(m)=>fileInput.current[m.id]?.click()
-  return <Card className="si-table-card"><Heading title="Milestones" description="Track your placement deliverables and submission deadlines."/><div className="si-table-scroll"><table><thead><tr><th>Milestone</th><th>Due</th><th>Status</th><th>Action</th></tr></thead><tbody>{own.map((m,i)=><tr key={m.id}><td>{i+1}. {m.title}{m.file&&<small className="si-file-note">{m.file}</small>}</td><td>{m.due}</td><td><Pill>{m.status}</Pill></td><td><input ref={el=>{fileInput.current[m.id]=el}} type="file" accept=".pdf,.doc,.docx" hidden onChange={e=>{const file=e.target.files?.[0];if(file){actions.setMilestones(prev=>prev.map(x=>x.id===m.id?{...x,file:file.name,status:'Ready to submit'}:x));actions.notify('Document selected. Online submission is not yet connected.')}}}/>{m.status!=='Approved'&&<button type="button" className="si-table-action" onClick={()=>chooseFile(m)}><UploadCloud size={14}/> Select file</button>}</td></tr>)}</tbody></table></div></Card>
+function StudentMilestones() {
+  return <Card><Heading title="Milestones"/><Empty>Milestone submission endpoints are not available in the current backend. No documents are being uploaded or saved by this screen.</Empty></Card>
 }
 
 export function StudentPortal({ page,data,actions }) {
@@ -180,25 +215,46 @@ export function StudentPortal({ page,data,actions }) {
 }
 
 function MentorDashboard({ data,actions }) {
-  const pending=data.logs.filter(x=>x.status==='Pending').length
-  return <><div className="si-stats-grid">{[stat('Mentees','2'),stat('Hours waiting',String(pending)),stat('Evaluations due',data.evaluation?'0':'1'),stat('This month hours','42')]}</div><Card className="si-action-card"><div><h2>{pending?`You have ${pending} logbook ${pending===1?'entry':'entries'} to approve.`:'Your approval queue is up to date.'}</h2><p className="si-muted">Review entries and give feedback to students.</p></div><Button onClick={()=>actions.navigate('approvals')}>Open approval queue</Button></Card></>
+  const pending = data.logs.filter(item => item.status === 'Pending').length
+  const students = new Set(data.placements.map(item => item.application?.studentId)).size
+  const reviewed = data.logs.filter(item => item.status !== 'Pending').length
+  return <><div className="si-stats-grid">{[
+    stat('Assigned students', String(students)), stat('Pending entries', String(pending)),
+    stat('Reviewed entries', String(reviewed)), stat('Placements', String(data.placements.length)),
+  ]}</div><Card className="si-action-card"><div><h2>{pending ? `${pending} entries need your review` : 'No pending entries'}</h2><p className="si-muted">Review entries for your assigned students and give feedback.</p></div><Button onClick={() => actions.navigate('approvals')}>Open approval queue</Button></Card></>
 }
+
 function MentorApprovals({data,actions}) {
-  const [rejectId,setRejectId]=useState(null)
-  const pending=data.logs.filter(x=>x.status==='Pending')
-  const reviewed=data.logs.filter(x=>x.status!=='Pending')
-  return <div className="si-stack"><Heading title="Pending hours" description="Review submitted work and approve or return entries."/>
-    {pending.length===0&&<Card><Empty>No pending logbook entries.</Empty></Card>}
-    {pending.map(x=><Card className="si-approval-card" key={x.id}><Heading title={`${x.student} · ${fmtDate(x.date)}`}/><div className="si-log-detail"><strong>{x.hours} hours</strong><span>{x.activity}</span></div><p className="si-muted">{x.reflection}</p><div className="si-row-actions"><Button onClick={()=>{actions.setLogs(prev=>prev.map(l=>l.id===x.id?{...l,status:'Approved'}:l));actions.notify('Logbook hours approved.')}}><Check size={15}/> Approve</Button><Button variant="danger" onClick={()=>setRejectId(x.id)}>Reject</Button></div></Card>)}
-    {reviewed.length>0&&<Card><Heading title="Reviewed entries"/><div className="si-log-list">{reviewed.map(x=><div className="si-log-entry" key={x.id}><div><strong>{x.student} · {fmtDate(x.date)} · {x.hours} hrs</strong><p>{x.activity}</p></div><Pill status={x.status}>{x.status}</Pill></div>)}</div></Card>}
-    {rejectId&&<RejectHoursDialog onClose={()=>setRejectId(null)} onReject={comment=>{actions.setLogs(prev=>prev.map(x=>x.id===rejectId?{...x,status:'Returned',comment}:x));setRejectId(null);actions.notify('Entry returned to student with feedback.')}}/>}
+  const [rejectId, setRejectId] = useState(null)
+  const [busyId, setBusyId] = useState(null)
+  const [error, setError] = useState('')
+  const pending = data.logs.filter(item => item.status === 'Pending')
+  const reviewed = data.logs.filter(item => item.status !== 'Pending')
+  async function review(id, decision, comment = '') {
+    if (busyId) return
+    setBusyId(id); setError('')
+    try { await actions.reviewLog(id, decision, comment); setRejectId(null) }
+    catch (err) { setError(err.message) }
+    finally { setBusyId(null) }
+  }
+  return <div className="si-stack"><Heading title="Pending hours" description="Review assigned students' submitted logbook entries."/>
+    {error && <p className="si-field-error" role="alert">{error}</p>}
+    {pending.length === 0 && <Card><Empty>No pending logbook entries.</Empty></Card>}
+    {pending.map(item => <Card className="si-approval-card" key={item.id}>
+      <Heading title={`${item.student} · ${fmtDate(item.date)}`}/>
+      <div className="si-log-detail"><strong>{item.hours} hours</strong><span>{item.activity}</span></div>
+      <p className="si-muted">{item.reflection}</p>
+      <div className="si-row-actions"><Button disabled={busyId !== null} onClick={() => review(item.id, 'APPROVED')}><Check size={15}/> Approve</Button><Button variant="danger" disabled={busyId !== null} onClick={() => setRejectId(item.id)}>Return hours</Button></div>
+    </Card>)}
+    {reviewed.length > 0 && <Card><Heading title="Reviewed entries"/><div className="si-log-list">{reviewed.map(item => <div className="si-log-entry" key={item.id}><div><strong>{item.student} · {fmtDate(item.date)} · {item.hours} hrs</strong><p>{item.activity}</p></div><Pill>{item.status}</Pill></div>)}</div></Card>}
+    {rejectId && <RejectHoursDialog onClose={() => setRejectId(null)} onReject={comment => review(rejectId, 'RETURNED', comment)}/>}
   </div>
 }
-function MentorEvaluation({data,actions}) {
-  const criteria=['Technical Capabilities','Communication Skills','Professionalism','Teamwork & Collaboration']
-  const [scores,setScores]=useState(data.evaluation?.scores||[4,5,4,4]); const [comment,setComment]=useState(data.evaluation?.comment||'');const [error,setError]=useState('')
-  return <Card className="si-evaluation-card"><Heading title="Final evaluation — Amara Okafor" description="Nimbus Digital Internship · Technical Track"/><h3 className="si-subheading">Core competencies</h3>{criteria.map((c,i)=><div className="si-rating-row" key={c}><span>{c}</span><div role="group" aria-label={`${c} rating`}>{[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={`${n} stars`} aria-pressed={scores[i]===n} className="si-star" onClick={()=>setScores(prev=>prev.map((v,j)=>j===i?n:v))}><Star size={19} fill={n<=scores[i]?'#f59e0b':'none'} color={n<=scores[i]?'#f59e0b':'#b6c1d2'}/></button>)}</div></div>)}<label className="si-form-label" htmlFor="evaluation-comments">Written feedback / comments</label><textarea className="si-form-control" id="evaluation-comments" value={comment} onChange={e=>{setComment(e.target.value);setError('')}} placeholder="Describe the student's strengths and areas for improvement"/>{error&&<p className="si-field-error">{error}</p>}<div className="si-row-actions si-align-right"><Button variant="outline" onClick={()=>actions.navigate('dashboard')}>Cancel</Button><Button onClick={()=>{if(!comment.trim()){setError('Enter written feedback before submitting.');return}actions.setEvaluation({scores,comment,submitted:true});actions.notify('Evaluation completed in this session.')}}>{data.evaluation?'Update evaluation':'Submit evaluation'}</Button></div></Card>
+
+function MentorEvaluation() {
+  return <Card><Heading title="Final evaluations"/><Empty>The current backend does not provide a final evaluation endpoint. This screen does not submit or store an evaluation.</Empty></Card>
 }
+
 export function MentorPortal({page,data,actions}) {
   if(page==='dashboard')return <MentorDashboard data={data} actions={actions}/>
   if(page==='approvals')return <MentorApprovals data={data} actions={actions}/>
@@ -206,34 +262,55 @@ export function MentorPortal({page,data,actions}) {
   return <Notifications role="mentor" notifications={data.notifications}/>
 }
 
-function SupervisorDashboard({data,actions}) {
-  const awaiting=data.milestones.filter(x=>x.status==='Ready to submit').length
-  return <><div className="si-stats-grid">{[stat('My students','18'),stat('At risk','3','red'),stat('Overdue logs','5','orange'),stat('Milestones to review',String(4+awaiting))]}</div><Card className="si-action-card"><div><h2>Early intervention</h2><p className="si-muted">Review overdue logs and identify students who may need support.</p></div><Button onClick={()=>actions.navigate('cohort')}>Open cohort</Button></Card></>
+function SupervisorDashboard({ data, actions }) {
+  const atRisk = data.placements.filter(item => ['AT_RISK', 'OVERDUE'].includes(item.progressStatus)).length
+  const studentCount = new Set(data.cohorts.flatMap(cohort => cohort.students.map(s => s.studentId))).size
+  return <><div className="si-stats-grid">{[
+    stat('My students', String(studentCount)), stat('At risk / overdue', String(atRisk), 'red'),
+    stat('Placements', String(data.placements.length)), stat('Logbook entries', String(data.logs.length)),
+  ]}</div><Card className="si-action-card"><div><h2>Academic cohort progress</h2><p className="si-muted">Flags use calculated progress and approved hours from the backend.</p></div><Button onClick={() => actions.navigate('cohort')}>Open cohort</Button></Card></>
 }
-function SupervisorCohort({actions}) {
-  const [query,setQuery]=useState('')
-  const filtered=cohortSeed.filter(x=>[x.name,x.company,x.flag].join(' ').toLowerCase().includes(query.toLowerCase()))
-  return <Card className="si-table-card"><Heading title="Cohort Progress" description="Monitor active internship milestones and logbooks for your student cohort." action={<div className="si-search-box si-search-compact"><Search size={16}/><input aria-label="Search cohort" placeholder="Search students" value={query} onChange={e=>setQuery(e.target.value)}/></div>}/><div className="si-table-scroll"><table><thead><tr><th>Student</th><th>Host placement</th><th>Hours completed</th><th>Last log date</th><th>Cohort flag</th><th>Action</th></tr></thead><tbody>{filtered.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.company}</td><td>{x.hours}</td><td>{x.lastLog}</td><td><ProgressBadge status={x.flag}/></td><td><Button variant="outline" onClick={()=>{actions.setSelectedStudent(x.name);actions.navigate('review-logs')}}>Review logs</Button></td></tr>)}</tbody></table></div></Card>
+function SupervisorCohort({data, actions}) {
+  const [query, setQuery] = useState('')
+  const rows = data.placements.filter(item => [item.student, item.company, item.progressLabel].join(' ').toLowerCase().includes(query.toLowerCase()))
+  return <Card className="si-table-card"><Heading title="Cohort progress" description="Placements assigned to you as academic supervisor." action={<div className="si-search-box si-search-compact"><Search size={16}/><input aria-label="Search cohort" placeholder="Search students" value={query} onChange={event => setQuery(event.target.value)}/></div>}/>
+    {rows.length === 0 && <Empty>No placements match your search or are assigned to your account.</Empty>}
+    <div className="si-table-scroll"><table><thead><tr><th>Student</th><th>Host placement</th><th>Approved hours</th><th>Expected hours</th><th>Progress</th><th>Action</th></tr></thead>
+      <tbody>{rows.map(item => <tr key={item.id}><td><strong>{item.student}</strong></td><td>{item.company}</td><td>{item.approvedHours} / {item.requiredHours}</td><td>{item.expectedHours}</td><td><ProgressBadge status={item.progressStatus}/></td><td><Button variant="outline" onClick={() => { actions.setSelectedStudent(item.student); actions.navigate('review-logs') }}>Review logs</Button></td></tr>)}</tbody>
+    </table></div></Card>
 }
+
 function SupervisorLogs({data,actions}) {
   const list=data.logs.filter(x=>x.student===data.selectedStudent)
   return <Card><Heading title={`Logbook — ${data.selectedStudent}`} description="Placement activity and mentor approval status." action={<Button variant="outline" onClick={()=>actions.navigate('cohort')}>Back to cohort</Button>}/>{list.length===0?<Empty>No logbook entries recorded for this student.</Empty>:<div className="si-log-list">{list.map(x=><div className="si-log-entry" key={x.id}><div><strong>{fmtDate(x.date)} · {x.hours} hours</strong><p>{x.activity}</p><p>{x.reflection}</p></div><Pill>{x.status}</Pill></div>)}</div>}</Card>
 }
-function SupervisorMilestones({data,actions}) {
-  return <Card className="si-table-card"><Heading title="Milestone review" description="Check submitted deliverables and record an outcome."/><div className="si-table-scroll"><table><thead><tr><th>Student</th><th>Milestone</th><th>Due</th><th>Status</th><th>Action</th></tr></thead><tbody>{data.milestones.map(m=><tr key={m.id}><td>{m.student}</td><td>{m.title}</td><td>{m.due}</td><td><Pill>{m.status}</Pill></td><td>{m.status==='Ready to submit'?<div className="si-row-actions"><Button onClick={()=>{actions.setMilestones(prev=>prev.map(x=>x.id===m.id?{...x,status:'Approved'}:x));actions.notify('Milestone marked approved in this session.')}}>Approve</Button><Button variant="outline" onClick={()=>{actions.setMilestones(prev=>prev.map(x=>x.id===m.id?{...x,status:'Returned'}:x));actions.notify('Milestone returned for changes.')}}>Return</Button></div>:'—'}</td></tr>)}</tbody></table></div></Card>
+function SupervisorMilestones() {
+  return <Card><Heading title="Milestone review"/><Empty>The current backend has no milestone review endpoint. No milestone decisions are saved from this page.</Empty></Card>
 }
+
 export function SupervisorPortal({page,data,actions}) {
   if(page==='dashboard')return <SupervisorDashboard data={data} actions={actions}/>
-  if(page==='cohort')return <SupervisorCohort actions={actions}/>
+  if(page==='cohort')return <SupervisorCohort data={data} actions={actions}/>
   if(page==='review-logs')return <SupervisorLogs data={data} actions={actions}/>
   if(page==='milestone-review')return <SupervisorMilestones data={data} actions={actions}/>
   return <Notifications role="supervisor" notifications={data.notifications}/>
 }
 
 function AdminDashboard({data,actions}) {
-  const active=61+data.allocations.length
-  return <><div className="si-stats-grid">{[stat('Open opportunities',data.opportunities.filter(x=>x.open).length),stat('Unplaced students','27'),stat('Active placements',String(active)),stat('At risk','6','red')]}</div><Card className="si-card-spaced"><Heading title="Semester snapshot" description="Current placement pipeline and cohort progress." action={<Button variant="outline" onClick={()=>actions.navigate('reports')}>Generate report</Button>}/><div className="si-stats-inline"><div><small>Students placed</small><strong>{active}</strong><span>Current semester</span></div><div><small>Matching pipeline</small><strong>27</strong><span>Under review / Offered</span></div><div><small>At risk cohort</small><strong className="si-text--red">6</strong><span>Needs follow-up</span></div><div><small>Open opportunities</small><strong>{data.opportunities.filter(x=>x.open).length}</strong><span>Available to students</span></div></div></Card></>
+  const open = data.opportunities.filter(item => item.open).length
+  const atRisk = data.placements.filter(item => ['AT_RISK', 'OVERDUE'].includes(item.progressStatus)).length
+  const pipeline = data.applications.filter(item => ['Submitted', 'Under review', 'Shortlisted', 'Offered'].includes(item.status)).length
+  return <><div className="si-stats-grid">{[
+    stat('Open opportunities', open), stat('Applications in progress', pipeline),
+    stat('Active placements', data.placements.length), stat('At risk / overdue', atRisk, 'red'),
+  ]}</div><Card className="si-card-spaced"><Heading title="Semester snapshot" description="Live application and placement information from PostgreSQL." action={<Button variant="outline" onClick={() => actions.navigate('reports')}>Generate report</Button>}/>
+    <div className="si-stats-inline"><div><small>Accepted applications</small><strong>{data.applications.filter(item => item.status === 'Accepted').length}</strong></div>
+      <div><small>Pending decisions</small><strong>{pipeline}</strong></div>
+      <div><small>At risk / overdue</small><strong className="si-text--red">{atRisk}</strong></div>
+      <div><small>Published opportunities</small><strong>{open}</strong></div>
+    </div></Card></>
 }
+
 function AdminReports({data,actions}) {
   const download=()=>{
     const rows=[['Student','Opportunity','Status','Submitted'],...data.applications.map(x=>[x.student,x.title,x.status,x.submitted])]
@@ -242,13 +319,13 @@ function AdminReports({data,actions}) {
     const a=document.createElement('a');a.href=url;a.download='siipms-applications.csv';a.click();URL.revokeObjectURL(url)
     actions.notify('Application report exported.')
   }
-  return <Card><Heading title="Placement reports" description="Current semester application and placement overview." action={<Button onClick={download}><Download size={16}/> Export applications CSV</Button>}/><div className="si-stats-grid">{[stat('Applications',data.applications.length),stat('Active placements',61+data.allocations.length),stat('Open opportunities',data.opportunities.filter(x=>x.open).length),stat('At risk','6','red')]}</div><div className="si-report-detail"><h3>Application status distribution</h3>{[...new Set(data.applications.map(x=>x.status))].map(s=><div key={s} className="si-report-row"><span>{s}</span><strong>{data.applications.filter(x=>x.status===s).length}</strong></div>)}</div></Card>
+  return <Card><Heading title="Placement reports" description="Current semester application and placement overview." action={<Button onClick={download}><Download size={16}/> Export applications CSV</Button>}/><div className="si-stats-grid">{[stat('Applications',data.applications.length),stat('Placements',data.placements.length),stat('Open opportunities',data.opportunities.filter(x=>x.open).length),stat('At risk',data.placements.filter(item => ['AT_RISK', 'OVERDUE'].includes(item.progressStatus)).length,'red')]}</div><div className="si-report-detail"><h3>Application status distribution</h3>{[...new Set(data.applications.map(x=>x.status))].map(s=><div key={s} className="si-report-row"><span>{s}</span><strong>{data.applications.filter(x=>x.status===s).length}</strong></div>)}</div></Card>
 }
 export function AdminPortal({page,data,actions}) {
   if(page==='dashboard')return <AdminDashboard data={data} actions={actions}/>
   if(page==='applications')return <AdminApplicationsFeedback data={data} actions={actions}/>
-  if(page==='allocation')return <AdminApplicationsFeedback data={data} actions={actions}/>
   if(page==='opportunities')return <AdminOpportunitiesFeedback data={data} actions={actions}/>
+  if(page==='setup')return <AdminSetupPages data={data} actions={actions}/>
   if(page==='reports')return <AdminReports data={data} actions={actions}/>
   return <Notifications role="admin" notifications={data.notifications}/>
 }

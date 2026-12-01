@@ -39,3 +39,6 @@
  .si-fb-summary { grid-template-columns:1fr; }
  .si-fb-list-head { align-items:flex-start; flex-wrap:wrap; }
 }
+.si-api-state { padding: 3rem 1.5rem; text-align: center; color: #4b5563; }
+.si-api-alert { margin: 1rem; padding: 1rem 1.25rem; border: 1px solid #f4b4b4; border-radius: 8px; background: #fff7f7; color: #831b1b; }
+.si-api-alert button { margin-left: 1rem; font-weight: 600; text-decoration: underline; }
