@@ -37,7 +37,6 @@ export const ROLE_CONFIG = {
     menu: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'applications', label: 'Applications', icon: ClipboardList },
-      { id: 'allocation', label: 'Allocate placement', icon: CheckCheck },
       { id: 'opportunities', label: 'Manage opportunities', icon: BriefcaseBusiness },
       { id: 'reports', label: 'Reports', icon: ChartNoAxesCombined },
     ],
