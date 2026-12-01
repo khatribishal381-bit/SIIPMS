@@ -11,7 +11,9 @@ router.use(requireAuth, requireRole(ROLES.ADMIN))
 router.get('/', async (req, res) => {
   const role = Object.values(ROLES).includes(req.query.role) ? req.query.role : undefined
   const users = await prisma.user.findMany({ where: role ? { role } : {}, orderBy: { createdAt: 'desc' } })
-  res.json(users.map(publicUser))
+  // Admin needs the host ID to match mentors to an advertised organisation.
+  // No password hashes, lockout fields or other private attributes are returned.
+  res.json(users.map(user => ({ ...publicUser(user), organizationId: user.organizationId })))
 })
 router.post('/', requireCsrf, async (req, res) => {
   const data = parse(z.object({

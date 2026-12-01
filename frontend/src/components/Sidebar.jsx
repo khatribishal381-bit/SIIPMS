@@ -1,7 +1,7 @@
 import { GraduationCap, LogOut, X } from 'lucide-react'
 import { ROLE_CONFIG } from '../data/roleConfig'
 
-export default function Sidebar({ role, activePage, onNavigate, onSignOut, isOpen, onClose }) {
+export default function Sidebar({ role, activePage, onNavigate, onSignOut, isOpen, onClose, userName }) {
   const config = ROLE_CONFIG[role] ?? ROLE_CONFIG.student
   return (
     <>
@@ -27,7 +27,7 @@ export default function Sidebar({ role, activePage, onNavigate, onSignOut, isOpe
           })}
         </nav>
         <div className="si-sidebar__footer">
-          <div className="si-sidebar__person"><strong>{config.name}</strong><small>{config.description}</small></div>
+          <div className="si-sidebar__person"><strong>{userName || config.name}</strong><small>{config.description}</small></div>
           <button type="button" className="si-signout" onClick={onSignOut}><LogOut size={15} aria-hidden="true" />Sign out</button>
         </div>
       </aside>

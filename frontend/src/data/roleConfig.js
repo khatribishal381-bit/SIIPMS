@@ -2,6 +2,7 @@ import {
   BookOpen, BriefcaseBusiness, ChartNoAxesCombined, CheckCheck,
   ClipboardCheck, ClipboardList, LayoutDashboard, Users, Bell, Flag
 } from 'lucide-react'
+
 export const ROLE_CONFIG = {
   student: {
     name: 'Amara Okafor', description: 'BIT student',
@@ -38,8 +39,8 @@ export const ROLE_CONFIG = {
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'applications', label: 'Applications', icon: ClipboardList },
       { id: 'opportunities', label: 'Manage opportunities', icon: BriefcaseBusiness },
+      { id: 'setup', label: 'Users and cohorts', icon: Users },
       { id: 'reports', label: 'Reports', icon: ChartNoAxesCombined },
     ],
   },
 }
-
